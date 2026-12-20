@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Noto Sans TC', ui-sans-serif, system-ui, sans-serif;
+  --color-sand: #fbf3e8;
+  --color-brand: #0f766e;
+  --color-brand-soft: #e6f2ef;
+  --color-brand-ink: #134e4a;
+}
+
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
