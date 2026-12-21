@@ -41,7 +41,7 @@
 
 **刻意不做**
 
-- **預估抵達時間**：實際配送的變數很多，估錯的代價比不顯示還大。用「還有幾個地方」讓收件人自己判斷。
+- **預估抵達時間**：配送途中變數很多，時間很難估準，所以只顯示前面還有幾個地方，讓收件人自己判斷。
 - 收件人登入、真實物流串接、推播通知、快遞員端 App。
 
 ## 環境需求
@@ -117,6 +117,7 @@ Demo 路線初始狀態：共 16 個地方，前 4 個已送完，收件人是�
 
 - 路線資料存在伺服器記憶體，重新啟動或按「重設 Demo 資料」就回到初始狀態。線上版部署在 Vercel，多個實例之間不共用這份資料，所以進度可能不一致。
 - 配送順序變動只在頁面開著時偵測得到。頁面關掉期間順序變了，重新打開只會看到新的數字。
+- 分頁切到背景時，頁面仍會每 5 秒取一次資料，有多餘的請求。
 - 沒有收件人登入、推播通知、預估抵達時間（見「刻意不做」）。
 
 ## 元件拆分與資料流
@@ -226,21 +227,17 @@ shared/
 
 ### 實測結果
 
-2026-12-20 於本機開發伺服器用 `curl` 測試追蹤 API：
+於本機開發伺服器，直接在瀏覽器網址列開啟追蹤 API 的網址測試：
 
-| 測試                          | 請求                                                               | 結果                                                           |
-| ----------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------- |
-| 正確的追蹤碼                  | `GET /api/tracking/QrSNQ7oSYrvd4eCC-dHrgQ`                         | `200`，回應只有 `status`、`aheadCount`、`deliveredAt` 三個欄位 |
-| 格式錯誤                      | `GET /api/tracking/abc-123`                                        | `400 Invalid tracking code`                                    |
-| 夾帶 HTML 的追蹤碼            | `GET /api/tracking/<script>alert(1)</script>`（URL 編碼）          | `400 Invalid tracking code`，不會進入查詢                      |
-| 格式正確但不存在              | `GET /api/tracking/YNHsurWjWgqKXsgZqSIyrg`                         | `404 Tracking code not found`                                  |
-| 已過期                        | `GET /api/tracking/3g_sYJCBw8e-4jppYIazPw`                         | `410 Tracking link expired`                                    |
-| 隨機產生 5 組格式正確的追蹤碼 | `GET /api/tracking/<隨機 22 字元>`                                 | 5 組都是 `404`，猜不到有效的追蹤碼                             |
-| 模擬 API 送錯型別             | `POST /api/simulator/connection-failure`，body `{"enabled":"yes"}` | `400 "enabled" must be a boolean`                              |
+| 測試               | 請求                                             | 結果                                                           |
+| ------------------ | ------------------------------------------------ | -------------------------------------------------------------- |
+| 正確的追蹤碼       | `GET /api/tracking/QrSNQ7oSYrvd4eCC-dHrgQ`       | `200`，回應只有 `status`、`aheadCount`、`deliveredAt` 三個欄位 |
+| 格式錯誤           | `GET /api/tracking/abc-123`                      | `400 Invalid tracking code`                                    |
+| 夾帶 HTML 的追蹤碼 | `GET /api/tracking/<img src=x onerror=alert(1)>` | `400 Invalid tracking code`，不會進入查詢                      |
+| 格式正確但不存在   | `GET /api/tracking/YNHsurWjWgqKXsgZqSIyrg`       | `404 Tracking code not found`                                  |
+| 已過期             | `GET /api/tracking/3g_sYJCBw8e-4jppYIazPw`       | `410 Tracking link expired`                                    |
 
-重現方式（先執行 `npm run dev`）：
+重現方式（先執行 `npm run dev`，再用瀏覽器開啟）：
 
-```bash
-curl -i http://localhost:3000/api/tracking/abc-123
-curl -i http://localhost:3000/api/tracking/QrSNQ7oSYrvd4eCC-dHrgQ
-```
+- <http://localhost:3000/api/tracking/abc-123>
+- <http://localhost:3000/api/tracking/QrSNQ7oSYrvd4eCC-dHrgQ>
